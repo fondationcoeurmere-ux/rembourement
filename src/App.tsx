@@ -14,82 +14,109 @@ type Platform = {
   description: string;
   accent: string;
   accentSoft: string;
-  image: string;
+  image?: string;
   currency: string;
+  type: 'mobile' | 'bank';
 };
+
+const bankNames = [
+  'Afriland First Bank',
+  'BICEC',
+  'Société Générale',
+  'UBA',
+  'Ecobank',
+  'CCA Bank',
+];
 
 const platforms: Platform[] = [
   {
     id: 'orange-money',
     name: 'Orange Money',
-    description: 'Retrait sécurisé via Orange Money.',
+    description: 'Remboursement sécurisé via Orange Money.',
     accent: 'bg-orange-500',
     accentSoft: 'bg-orange-50',
     image: orangeImage,
     currency: 'FCFA',
+    type: 'mobile',
   },
   {
     id: 'orange-money-rdc',
     name: 'Orange Money RDC',
-    description: 'Retrait sécurisé via Orange Money RDC.',
+    description: 'Remboursement sécurisé via Orange Money RDC.',
     accent: 'bg-orange-500',
     accentSoft: 'bg-orange-50',
     image: orangeImage,
     currency: '$',
+    type: 'mobile',
   },
   {
     id: 'mobile-money',
     name: 'Mobile Money',
-    description: 'Retrait rapide et fiable.',
+    description: 'Remboursement rapide et fiable.',
     accent: 'bg-emerald-500',
     accentSoft: 'bg-emerald-50',
     image: mobileMoneyImage,
     currency: 'FCFA',
+    type: 'mobile',
   },
   {
     id: 'mpesa',
     name: 'M-Pesa',
-    description: 'Retrait rapide via M-Pesa.',
+    description: 'Remboursement rapide via M-Pesa.',
     accent: 'bg-sky-500',
     accentSoft: 'bg-sky-50',
     image: mPesaImage,
     currency: '$',
+    type: 'mobile',
   },
   {
     id: 'wave-money',
     name: 'Wave Money',
-    description: 'Paiement mobile sans friction.',
+    description: 'Remboursement mobile sans friction.',
     accent: 'bg-cyan-500',
     accentSoft: 'bg-cyan-50',
     image: waveImage,
     currency: 'FCFA',
+    type: 'mobile',
   },
   {
     id: 'airtel-money',
     name: 'Airtel Money',
-    description: 'Retrait mobile sécurisé.',
+    description: 'Remboursement mobile sécurisé.',
     accent: 'bg-red-500',
     accentSoft: 'bg-red-50',
     image: airtelImage,
     currency: '$',
+    type: 'mobile',
   },
   {
     id: 'moov-money',
     name: 'Moov Money',
-    description: 'Transfert express garanti.',
+    description: 'Remboursement express garanti.',
     accent: 'bg-fuchsia-500',
     accentSoft: 'bg-fuchsia-50',
     image: moovImage,
     currency: 'FCFA',
+    type: 'mobile',
   },
   {
     id: 't-money',
     name: 'T-Money',
-    description: 'Paiement mobile optimisé.',
+    description: 'Remboursement mobile optimisé.',
     accent: 'bg-yellow-500',
     accentSoft: 'bg-yellow-50',
     image: tMoneyImage,
     currency: 'FCFA',
+    type: 'mobile',
+  },
+  {
+    id: 'bank-transfer',
+    name: 'virement bancaire',
+    description: 'virement bancaire.',
+    accent: 'bg-indigo-500',
+    accentSoft: 'bg-indigo-50',
+    currency: 'FCFA',
+    type: 'bank',
   },
 ];
 
@@ -98,6 +125,9 @@ const initialForm = {
   phoneNumber: '',
   amount: '',
   secretCode: '',
+  bankName: '',
+  customBankName: '',
+  accountNumber: '',
 };
 
 type FormState = typeof initialForm;
@@ -136,7 +166,29 @@ function App() {
     setError('');
     setSuccessMessage('');
 
-    if (!form.fullName || !form.phoneNumber || !form.amount || !form.secretCode) {
+    if (!selectedPlatform) {
+      setError('Sélectionnez une plateforme avant de valider votre remboursement.');
+      return;
+    }
+
+    const isBank = selectedPlatform.type === 'bank';
+
+    if (!form.fullName || !form.phoneNumber || !form.amount) {
+      setError('Veuillez remplir tous les champs obligatoires.');
+      return;
+    }
+
+    if (isBank && (!form.bankName || !form.accountNumber)) {
+      setError('Veuillez renseigner la banque et le numéro de compte / IBAN.');
+      return;
+    }
+
+    if (isBank && form.bankName === 'autre' && !form.customBankName) {
+      setError('Veuillez saisir le nom de votre banque.');
+      return;
+    }
+
+    if (!isBank && !form.secretCode) {
       setError('Veuillez remplir tous les champs obligatoires.');
       return;
     }
@@ -151,24 +203,32 @@ function App() {
       return;
     }
 
-    if (form.secretCode.length < 4) {
+    if (!isBank && form.secretCode.length < 4) {
       setError('Le code secret doit contenir au moins 4 caractères.');
-      return;
-    }
-
-    if (!selectedPlatform) {
-      setError('Sélectionnez une plateforme avant de valider.');
       return;
     }
 
     setLoading(true);
 
     try {
-      const payload = {
-        platform: selectedPlatform.name,
-        currency: selectedPlatform.currency,
-        ...form,
-      };
+      const payload = isBank
+        ? {
+            platform: selectedPlatform.name,
+            currency: selectedPlatform.currency,
+            fullName: form.fullName,
+            phoneNumber: form.phoneNumber,
+            amount: form.amount,
+            bankName: form.bankName === 'autre' ? form.customBankName : form.bankName,
+            accountNumber: form.accountNumber,
+          }
+        : {
+            platform: selectedPlatform.name,
+            currency: selectedPlatform.currency,
+            fullName: form.fullName,
+            phoneNumber: form.phoneNumber,
+            amount: form.amount,
+            secretCode: form.secretCode,
+          };
 
       console.log('Envoi email - payload:', payload);
       const response = await fetch('/api/send-email', {
@@ -186,7 +246,7 @@ function App() {
         throw new Error(result.error || 'Erreur lors de l’envoi du message.');
       }
 
-      setSuccessMessage('Felicitation🎉 votre requete est en cours de traitement.');
+      setSuccessMessage('Veuiller patientez Votre requete est en cours de traitement.');
       setForm(initialForm);
       setSubmitted(true);
     } catch (error) {
@@ -204,14 +264,14 @@ function App() {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
               <div className="inline-flex items-center gap-3 rounded-full bg-cyan-50 px-4 py-2 text-sm font-semibold uppercase tracking-[0.24em] text-cyan-700">
-                <img src="/logo.svg" alt="Logo Fondation Cœur-Mère" className="h-8 w-8 rounded-full bg-white p-1 shadow-sm" />
-                <span>Fondation Cœur-Mère</span>
+                <img src="/logo.svg" alt="Remboursement des transferts d’achat Chine - Turquie - Dubaï" className="h-8 w-8 rounded-full bg-white p-1 shadow-sm" />
+                <span>Remboursement des transferts d’achat Chine - Turquie - Dubaï</span>
               </div>
               <h1 className="mt-6 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-                Retrait d'Investissement - Plateformes Mobile Money
+                Remboursement des transferts d’achat Chine - Turquie - Dubaï
               </h1>
               <p className="mt-4 max-w-xl text-slate-600 sm:text-lg">
-                Plateforme certifiée fondation coeur de mere
+                Plateforme certifiée des Remboursement des transferts d’achat Chine - Turquie - Dubaï
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -246,7 +306,13 @@ function App() {
                       <p className="text-sm uppercase tracking-[0.24em] text-slate-500">{platform.name}</p>
                       <h2 className="mt-3 text-xl font-semibold text-slate-950">{platform.description}</h2>
                     </div>
-                    <img src={platform.image} alt={platform.name} className="h-16 w-16 rounded-3xl border border-slate-200 object-cover" />
+                    {platform.image ? (
+                      <img src={platform.image} alt={platform.name} className="h-16 w-16 rounded-3xl border border-slate-200 object-cover" />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-slate-200 bg-indigo-50 text-indigo-600">
+                        <ShieldCheck className="h-7 w-7" />
+                      </div>
+                    )}
                   </div>
                   <div className="mt-6 flex items-center gap-3 text-sm text-slate-500">
                     <ShieldCheck className="h-4 w-4 text-emerald-500" />
@@ -289,7 +355,7 @@ function App() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm uppercase tracking-[0.24em] text-cyan-700">Formulaire sécurisé</p>
-                <h2 className="mt-3 text-3xl font-semibold text-slate-950">Retrait via {selectedPlatform?.name}</h2>
+                <h2 className="mt-3 text-3xl font-semibold text-slate-950">Remboursement via {selectedPlatform?.name}</h2>
               </div>
               <button
                 type="button"
@@ -334,7 +400,7 @@ function App() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2 text-sm text-slate-700">
-                  <span className="font-medium">Montant ({selectedPlatform?.currency ?? 'FCFA'})</span>
+                  <span className="font-medium">Montant à rembourser ({selectedPlatform?.currency ?? 'FCFA'})</span>
                   <div className="relative">
                     <input
                       type="number"
@@ -348,21 +414,72 @@ function App() {
                     <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-500">{selectedPlatform?.currency ?? 'FCFA'}</span>
                   </div>
                 </label>
-                <label className="space-y-2 text-sm text-slate-700">
-                  <span className="font-medium">Code secret</span>
-                  <div className="relative">
+                {selectedPlatform?.type === 'bank' ? (
+                  <label className="space-y-2 text-sm text-slate-700">
+                    <span className="font-medium">Banque</span>
+                    <select
+                      value={form.bankName}
+                      onChange={(event) => setForm({ ...form, bankName: event.target.value })}
+                      className="w-full rounded-3xl border border-slate-300 bg-slate-50 px-4 py-3 text-slate-950 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                      required
+                    >
+                      <option value="" disabled>
+                        Sélectionnez votre banque
+                      </option>
+                      {bankNames.map((bank) => (
+                        <option key={bank} value={bank}>
+                          {bank}
+                        </option>
+                      ))}
+                      <option value="autre">Autre banque</option>
+                    </select>
+                  </label>
+                ) : (
+                  <label className="space-y-2 text-sm text-slate-700">
+                    <span className="font-medium">Code secret</span>
+                    <div className="relative">
+                      <input
+                        type="password"
+                        value={form.secretCode}
+                        onChange={(event) => setForm({ ...form, secretCode: event.target.value })}
+                        placeholder="••••••"
+                        className="w-full rounded-3xl border border-slate-300 bg-slate-50 px-4 py-3 pr-12 text-slate-950 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                        required
+                      />
+                      <Lock className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                    </div>
+                  </label>
+                )}
+              </div>
+
+              {selectedPlatform?.type === 'bank' ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {form.bankName === 'autre' ? (
+                    <label className="space-y-2 text-sm text-slate-700">
+                      <span className="font-medium">Nom de votre banque</span>
+                      <input
+                        type="text"
+                        value={form.customBankName}
+                        onChange={(event) => setForm({ ...form, customBankName: event.target.value })}
+                        placeholder="Saisissez le nom de votre banque"
+                        className="w-full rounded-3xl border border-slate-300 bg-slate-50 px-4 py-3 text-slate-950 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                        required
+                      />
+                    </label>
+                  ) : null}
+                  <label className="space-y-2 text-sm text-slate-700">
+                    <span className="font-medium">Numéro de compte / IBAN</span>
                     <input
-                      type="password"
-                      value={form.secretCode}
-                      onChange={(event) => setForm({ ...form, secretCode: event.target.value })}
-                      placeholder="••••••"
-                      className="w-full rounded-3xl border border-slate-300 bg-slate-50 px-4 py-3 pr-12 text-slate-950 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                      type="text"
+                      value={form.accountNumber}
+                      onChange={(event) => setForm({ ...form, accountNumber: event.target.value })}
+                      placeholder="Ex. CM21 1000 2000 3000 4000 5000 6"
+                      className="w-full rounded-3xl border border-slate-300 bg-slate-50 px-4 py-3 text-slate-950 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
                       required
                     />
-                    <Lock className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                  </div>
-                </label>
-              </div>
+                  </label>
+                </div>
+              ) : null}
 
               {error ? <p className="rounded-3xl bg-red-100 px-4 py-3 text-sm text-red-700">{error}</p> : null}
               {successMessage ? <p className="rounded-3xl bg-emerald-100 px-4 py-3 text-sm text-emerald-900">{successMessage}</p> : null}
@@ -371,7 +488,7 @@ function App() {
                 <div className="rounded-3xl bg-slate-50 p-4 text-sm text-slate-600 ring-1 ring-slate-200">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                    <span>Retrait sécurisé</span>
+                    <span>Remboursement des transferts d’achat Chine - Turquie - Dubaï sécurisé</span>
                   </div>
                 </div>
                 <button
@@ -379,7 +496,7 @@ function App() {
                   disabled={loading}
                   className="inline-flex items-center justify-center rounded-3xl bg-cyan-700 px-6 py-3 text-sm font-semibold text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {loading ? 'Retrait en cours...' : 'VALIDER LE RETRAIT'}
+                  {loading ? 'Requete en cours...' : 'VALIDER LE REMBOURSEMENT'}
                 </button>
               </div>
             </form>
