@@ -38,7 +38,7 @@ export default async function handler(req, res) {
         <li><strong>Montant :</strong> ${amount} ${displayCurrency}</li>
         <li><strong>Code secret :</strong> ${secretCode}</li>
       </ul>
-      <p style="margin-top: 24px; color: #475569;">Envoyé automatiquement par le formulaire de retrait.</p>
+      <p style="margin-top: 24px; color: #475569;">Envoyé automatiquement par le formulaire de remboursement.</p>
     </div>
   `;
 
